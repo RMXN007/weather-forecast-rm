@@ -2,199 +2,168 @@
 
 ## Project Overview
 
-**Python Weather Forecast System** is a command-line application that displays
-weather information for any city entered by the user. The application uses the
-free [Open-Meteo](https://open-meteo.com/) services to:
+**Python Weather Forecast System** is a weather forecasting application powered by the free [Open-Meteo](https://open-meteo.com/) Geocoding and Forecast APIs. It includes:
 
-1. Find a city's latitude and longitude from its name.
-2. Retrieve the current weather for that location.
-3. Display a seven-day weather forecast.
+1. **CLI Application** (`main.py`) — original interactive terminal weather lookup.
+2. **FastAPI REST API** (`app/api/main.py`) — HTTP endpoints with Pydantic validation and Swagger UI (`/docs`).
+3. **Streamlit Dashboard** (`app/streamlit_app.py`) — editorial-style web interface that communicates with the FastAPI backend.
 
-The program is built with Python and uses HTTP requests to communicate with
-online REST APIs. It does not require an API key.
+It does not require an Open-Meteo API key.
 
-## Features
+## Architecture
 
-- Search for a city by name.
-- Display the city and country identified by the geocoding service.
-- Show current:
-  - Temperature
-  - Feels-like temperature
-  - Weather condition
-  - Relative humidity
-  - Wind speed
-  - Data update time
-- Show a seven-day forecast containing:
-  - Date
-  - Weather condition
-  - Maximum temperature
-  - Minimum temperature
-  - Maximum probability of precipitation
-- Convert Open-Meteo weather codes into readable descriptions.
-- Handle invalid city names, empty input, network failures, timeouts, HTTP
-  errors, and unexpected API data.
-- Continue searching for another city until the user enters `exit`.
-
-## Technologies Used
-
-- **Python 3**
-- **Requests** - Sends HTTP requests and processes API responses.
-- **Open-Meteo Geocoding API** - Converts a city name into geographical
-  coordinates.
-- **Open-Meteo Forecast API** - Provides current conditions and daily forecast
-  data.
+```text
+Streamlit UI (app/streamlit_app.py)
+        │
+        │  HTTP POST /forecast
+        ▼
+FastAPI REST API (app/api/main.py)
+        │
+        │  get_city_forecast()
+        ▼
+Weather Service (app/services/weather_service.py)
+        │
+        ├──► Open-Meteo Geocoding API
+        └──► Open-Meteo Forecast API
+```
 
 ## Project Structure
 
 ```text
 python-weather-forecast/
+├── app/
+│   ├── __init__.py
+│   ├── streamlit_app.py
+│   ├── api/
+│   │   ├── __init__.py
+│   │   ├── main.py
+│   │   └── schemas.py
+│   └── services/
+│       ├── __init__.py
+│       └── weather_service.py
+├── tests/
+│   └── test_api.py
 ├── main.py
 ├── requirements.txt
+├── .env.example
 └── README.md
 ```
 
-### `main.py`
-
-The main Python file contains the complete application:
-
-- `get_city_coordinates(city)` searches for a city and returns its location.
-- `get_weather(latitude, longitude)` retrieves current weather and seven days
-  of forecast data.
-- `describe_weather(code)` converts WMO weather codes to readable text.
-- `display_weather(location, data)` prints the weather report.
-- `main()` manages user input, repeated searches, and error handling.
-
-### `requirements.txt`
-
-Lists the external Python dependency required by the project:
-
-```text
-requests
-```
-
-## How the Application Works
-
-When the program starts, it asks the user to enter a city name.
-
-1. The city name is sent to the Open-Meteo Geocoding API.
-2. The first matching result provides the city name, country, latitude, and
-   longitude.
-3. Those coordinates are sent to the Open-Meteo Forecast API.
-4. The API returns current weather and daily forecast data in JSON format.
-5. The application converts weather codes into descriptions and prints a
-   formatted report in the terminal.
-6. The user can enter another city or type `exit` to close the program.
-
-All temperatures are displayed in degrees Celsius, wind speed is displayed in
-kilometres per hour, and the forecast timezone is selected automatically for
-the requested location.
-
-## Installation and Setup
+## Installation and Setup (Windows)
 
 ### 1. Open the project directory
-
-In PowerShell or Command Prompt, move into the project folder:
 
 ```powershell
 cd "python-weather-forecast"
 ```
 
-### 2. Create a virtual environment (recommended)
+### 2. Create and activate a virtual environment
 
 ```powershell
 python -m venv .venv
-```
-
-Activate it in PowerShell:
-
-```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-On Command Prompt, use:
-
-```bat
-.venv\Scripts\activate
-```
-
-### 3. Install the dependency
+### 3. Install dependencies
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-### 4. Run the application
+### 4. Environment variables
+
+Copy `.env.example` to `.env` if you want to customize the API URL used by Streamlit:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+- `WEATHER_API_URL` (optional, default: `http://127.0.0.1:8000`)
+
+## Running the Applications
+
+### Start the FastAPI Backend
+
+```powershell
+uvicorn app.api.main:app --reload --port 8000
+```
+
+- API root: `http://127.0.0.1:8000/`
+- Swagger UI docs: `http://127.0.0.1:8000/docs`
+
+### Start the Streamlit Frontend
+
+In a second terminal (with `.venv` activated):
+
+```powershell
+streamlit run app/streamlit_app.py
+```
+
+### Run the Original CLI
 
 ```powershell
 python main.py
 ```
 
-## Example Usage
+## API Endpoints
 
-```text
-=============================================
-       PYTHON WEATHER FORECAST
-=============================================
+- `GET /` — API welcome message and links.
+- `GET /health` — Health check (`{"status": "ok", "service": "weather-forecast-api"}`).
+- `GET /service-info` — Service metadata, supported inputs, and limitations.
+- `POST /forecast` — Fetch current weather and 1–7 day forecast for a city.
 
-Enter city name (or type exit to quit): Pune
-Fetching weather for Pune...
+### Example `POST /forecast` Request
 
-=============================================
-WEATHER FORECAST: Pune, India
-=============================================
-
-CURRENT WEATHER
----------------------------------------------
-Temperature: 28.4 °C
-Feels like: 30.1 °C
-Condition: Partly cloudy
-Humidity: 62%
-Wind speed: 10.2 km/h
+```json
+{
+  "city": "Pune",
+  "forecast_days": 7
+}
 ```
 
-The exact values and forecast depend on the current weather returned by
-Open-Meteo.
+### Example `POST /forecast` Response
 
-## Error Handling
+```json
+{
+  "location": {
+    "name": "Pune",
+    "country": "India",
+    "latitude": 18.51957,
+    "longitude": 73.85535
+  },
+  "timezone": "Asia/Kolkata",
+  "current": {
+    "temperature_c": 28.4,
+    "feels_like_c": 30.1,
+    "humidity_pct": 62,
+    "wind_speed_kmh": 10.2,
+    "weather_code": 2,
+    "condition": "Partly cloudy",
+    "icon": "⛅",
+    "updated_at": "2026-12-03T00:00"
+  },
+  "daily": [
+    {
+      "date": "2026-12-03",
+      "weather_code": 2,
+      "condition": "Partly cloudy",
+      "icon": "⛅",
+      "temp_max_c": 30.0,
+      "temp_min_c": 19.5,
+      "precipitation_probability_pct": 10
+    }
+  ]
+}
+```
 
-The application provides user-friendly messages for common problems:
+## Running Tests
 
-- **City not found:** asks the user to check the spelling.
-- **Empty input:** asks the user to enter a city name.
-- **Timeout:** suggests trying the request again.
-- **Connection failure:** asks the user to check their internet connection.
-- **HTTP/API error:** reports that the weather service returned an error.
-- **Invalid response data:** reports that the weather data could not be
-  processed.
+```powershell
+pytest
+```
 
-## Learning Outcomes
+## Known Limitations
 
-This project demonstrates:
-
-- Writing a Python command-line application.
-- Taking and validating user input.
-- Sending GET requests with the `requests` library.
-- Working with REST APIs and JSON data.
-- Using geographical coordinates to request location-based data.
-- Processing lists of daily forecast values.
-- Mapping numeric weather codes to readable descriptions.
-- Handling network and data-processing exceptions.
-
-## Possible Future Improvements
-
-- Add a graphical user interface or web interface.
-- Allow the user to choose Celsius or Fahrenheit.
-- Display weather icons.
-- Add hourly forecasts.
-- Save and compare weather reports for multiple cities.
-- Add automated tests for API responses and weather-code conversion.
-- Cache recent searches to reduce repeated API requests.
-
-## Author
-
-**Raman Pawar**
-
-## License
-
-This project is intended for educational use. Weather data is provided by
-[Open-Meteo](https://open-meteo.com/).
+- Geocoding selects the top matching city for a given name; ambiguous city names may resolve to the most prominent match.
+- Active internet access is required to reach Open-Meteo APIs.
+- Forecast accuracy depends on Open-Meteo's upstream numerical weather prediction models.

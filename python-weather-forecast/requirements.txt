@@ -1,1 +1,8 @@
 requests
+fastapi
+uvicorn
+streamlit
+plotly
+pydantic
+pytest
+httpx
